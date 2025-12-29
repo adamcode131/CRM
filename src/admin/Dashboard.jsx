@@ -2,8 +2,213 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
+// Inline editable component for status
+const EditableStatus = ({ lead, onUpdate }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [status, setStatus] = useState(lead.status || 'NOT_CONTACTED');
+  const [loading, setLoading] = useState(false);
+
+  const statusOptions = [
+    'NOT_CONTACTED',
+    'UNREACHED',
+    'CONFIRMED',
+    'NOT_INTERESTED',
+    'CALL_BACK_LATER',
+    'MEETING_CLOSED'
+  ];
+
+  const statusColors = {
+    'NOT_CONTACTED': 'bg-yellow-100 text-yellow-800',
+    'UNREACHED': 'bg-orange-100 text-orange-800',
+    'CONFIRMED': 'bg-green-100 text-green-800',
+    'NOT_INTERESTED': 'bg-red-100 text-red-800',
+    'CALL_BACK_LATER': 'bg-blue-100 text-blue-800',
+    'MEETING_CLOSED': 'bg-purple-100 text-purple-800'
+  };
+
+  const handleDoubleClick = () => {
+    setIsEditing(true);
+  };
+
+  const handleSave = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.put(`http://localhost:8000/api/leads/${lead.id}/update-status`, {
+        status: status
+      });
+      
+      if (response.data.success) {
+        onUpdate({ ...lead, status: status });
+        setIsEditing(false);
+      }
+    } catch (error) {
+      console.error('Error updating status:', error);
+      alert('Failed to update status');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setStatus(lead.status);
+    setIsEditing(false);
+  };
+
+  if (isEditing) {
+    return (
+      <div className="relative">
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          className="w-full p-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          disabled={loading}
+          autoFocus
+        >
+          {statusOptions.map((option) => (
+            <option key={option} value={option}>
+              {option.replace(/_/g, ' ')}
+            </option>
+          ))}
+        </select>
+        <div className="flex space-x-2 mt-1">
+          <button
+            onClick={handleSave}
+            disabled={loading}
+            className="px-2 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+          >
+            {loading ? 'Saving...' : 'Save'}
+          </button>
+          <button
+            onClick={handleCancel}
+            disabled={loading}
+            className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <span
+      onDoubleClick={handleDoubleClick}
+      className={`px-2 py-1 text-xs rounded cursor-pointer hover:opacity-80 ${statusColors[status] || 'bg-gray-100 text-gray-800'}`}
+      title="Double-click to edit"
+    >
+      {status ? status.replace(/_/g, ' ') : 'Unknown'}
+    </span>
+  );
+};
+
+// Inline editable component for assigned_to
+const EditableAssignedTo = ({ lead, agents, onUpdate }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [assignedTo, setAssignedTo] = useState(lead.assigned_to || '');
+  const [assignedToId, setAssignedToId] = useState(lead.assigned_to_id || '');
+  const [loading, setLoading] = useState(false);
+
+  const handleDoubleClick = () => {
+    setIsEditing(true);
+  };
+
+  const handleSave = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.put(`http://localhost:8000/api/leads/${lead.id}/update-assigned-to`, {
+        assigned_to: assignedTo,
+        assigned_to_id: assignedToId
+      });
+      
+      if (response.data.success) {
+        onUpdate({ 
+          ...lead, 
+          assigned_to: assignedTo,
+          assigned_to_id: assignedToId 
+        });
+        setIsEditing(false);
+      }
+    } catch (error) {
+      console.error('Error updating assigned to:', error);
+      alert('Failed to update assignment');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setAssignedTo(lead.assigned_to || '');
+    setAssignedToId(lead.assigned_to_id || '');
+    setIsEditing(false);
+  };
+
+  const handleAgentSelect = (e) => {
+    const selectedAgentId = e.target.value;
+    const selectedAgent = agents.find(agent => agent.id.toString() === selectedAgentId);
+    
+    if (selectedAgent) {
+      setAssignedTo(selectedAgent.name);
+      setAssignedToId(selectedAgent.id);
+    } else {
+      setAssignedTo('');
+      setAssignedToId('');
+    }
+  };
+
+  if (isEditing) {
+    return (
+      <div className="relative">
+        <select
+          value={assignedToId || ''}
+          onChange={handleAgentSelect}
+          className="w-full p-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          disabled={loading}
+          autoFocus
+        >
+          <option value="">Unassigned</option>
+          {agents.map((agent) => (
+            <option key={agent.id} value={agent.id}>
+              {agent.name} ({agent.email}) - {agent.role}
+            </option>
+          ))}
+        </select>
+        <div className="flex space-x-2 mt-1">
+          <button
+            onClick={handleSave}
+            disabled={loading}
+            className="px-2 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+          >
+            {loading ? 'Saving...' : 'Save'}
+          </button>
+          <button
+            onClick={handleCancel}
+            disabled={loading}
+            className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <span
+      onDoubleClick={handleDoubleClick}
+      className={`px-2 py-1 text-xs rounded cursor-pointer hover:opacity-80 ${
+        assignedTo 
+          ? 'bg-green-100 text-green-800' 
+          : 'bg-gray-100 text-gray-800'
+      }`}
+      title="Double-click to edit"
+    >
+      {assignedTo || 'Unassigned'}
+    </span>
+  );
+};
+
 // Main dashboard component
-const DashboardHome = ({ leads = [], showAssignmentMode, onSelectLead, selectedLeads }) => (
+const DashboardHome = ({ leads = [], showAssignmentMode, onSelectLead, selectedLeads, agents, updateLead }) => (
   <div className="p-4">
     <h2 className="text-xl font-medium text-gray-800 mb-4">Leads Overview</h2>
     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
@@ -68,24 +273,17 @@ const DashboardHome = ({ leads = [], showAssignmentMode, onSelectLead, selectedL
                 <td className="p-3 text-sm text-gray-600">{lead.email}</td>
                 <td className="p-3 text-sm">{lead.source}</td>
                 <td className="p-3">
-                  <span className={`px-2 py-1 text-xs rounded ${
-                    lead.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' :
-                    lead.status === 'NOT_CONTACTED' ? 'bg-yellow-100 text-yellow-800' :
-                    'bg-gray-100 text-gray-800'
-                  }`}>
-                    {lead.status ? lead.status.replace('_', ' ') : 'Unknown'}
-                  </span>
+                  <EditableStatus 
+                    lead={lead} 
+                    onUpdate={updateLead}
+                  />
                 </td>
                 <td className="p-3 text-sm">
-                  {lead.assigned_to ? (
-                    <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded">
-                      {lead.assigned_to}
-                    </span>
-                  ) : (
-                    <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">
-                      Unassigned
-                    </span>
-                  )}
+                  <EditableAssignedTo 
+                    lead={lead}
+                    agents={agents}
+                    onUpdate={updateLead}
+                  />
                 </td>
               </tr>
             ))}
@@ -102,7 +300,9 @@ const LeadsBySource = ({
   sourceName, 
   showAssignmentMode, 
   onSelectLead, 
-  selectedLeads 
+  selectedLeads,
+  agents,
+  updateLead
 }) => {
   const filteredLeads = leads.filter(lead => lead.source === sourceName);
   
@@ -158,25 +358,17 @@ const LeadsBySource = ({
                   <td className="p-3 text-sm">{lead.phone || '-'}</td>
                   <td className="p-3 text-sm">{lead.plan || '-'}</td>
                   <td className="p-3">
-                    <span className={`px-2 py-1 text-xs rounded ${
-                      lead.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' :
-                      lead.status === 'NOT_CONTACTED' ? 'bg-yellow-100 text-yellow-800' :
-                      lead.status === 'MEETING_CLOSED' ? 'bg-purple-100 text-purple-800' :
-                      'bg-gray-100 text-gray-800'
-                    }`}>
-                      {lead.status ? lead.status.replace('_', ' ') : 'Unknown'}
-                    </span>
+                    <EditableStatus 
+                      lead={lead} 
+                      onUpdate={updateLead}
+                    />
                   </td>
                   <td className="p-3 text-sm">
-                    {lead.assigned_to ? (
-                      <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded">
-                        {lead.assigned_to}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">
-                        Unassigned
-                      </span>
-                    )}
+                    <EditableAssignedTo 
+                      lead={lead}
+                      agents={agents}
+                      onUpdate={updateLead}
+                    />
                   </td>
                   <td className="p-3 text-sm text-gray-500">
                     {lead.created_at ? new Date(lead.created_at).toLocaleDateString() : '-'}
@@ -267,7 +459,9 @@ const UnassignedLeads = ({
   showAssignmentMode, 
   onSelectLead, 
   selectedLeads,
-  onAssignButtonClick 
+  onAssignButtonClick,
+  agents,
+  updateLead
 }) => {
   // Filter for unassigned leads
   const unassignedLeads = leads.filter(lead => !lead.assigned_to);
@@ -325,6 +519,7 @@ const UnassignedLeads = ({
                 <th className="p-3 text-left text-xs font-medium text-gray-500">Phone</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500">Source</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500">Status</th>
+                <th className="p-3 text-left text-xs font-medium text-gray-500">Assigned To</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500">Created</th>
               </tr>
             </thead>
@@ -346,13 +541,17 @@ const UnassignedLeads = ({
                   <td className="p-3 text-sm">{lead.phone || '-'}</td>
                   <td className="p-3 text-sm">{lead.source}</td>
                   <td className="p-3">
-                    <span className={`px-2 py-1 text-xs rounded ${
-                      lead.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' :
-                      lead.status === 'NOT_CONTACTED' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-gray-100 text-gray-800'
-                    }`}>
-                      {lead.status ? lead.status.replace('_', ' ') : 'Unknown'}
-                    </span>
+                    <EditableStatus 
+                      lead={lead} 
+                      onUpdate={updateLead}
+                    />
+                  </td>
+                  <td className="p-3 text-sm">
+                    <EditableAssignedTo 
+                      lead={lead}
+                      agents={agents}
+                      onUpdate={updateLead}
+                    />
                   </td>
                   <td className="p-3 text-sm text-gray-500">
                     {lead.created_at ? new Date(lead.created_at).toLocaleDateString() : '-'}
@@ -427,28 +626,37 @@ export default function Dashboard() {
     fetchLeads();
   }, []);
   
-// Updated useEffect for fetching agents:
-useEffect(() => {
-  const fetchAgents = async () => {
-    try {
-      // Fetch agents from your Laravel API
-      const response = await axios.get('http://localhost:8000/api/agents');
-      if (Array.isArray(response.data)) {
-        setAgents(response.data);
+  // Updated useEffect for fetching agents:
+  useEffect(() => {
+    const fetchAgents = async () => {
+      try {
+        // Fetch agents from your Laravel API
+        const response = await axios.get('http://localhost:8000/api/agents');
+        if (Array.isArray(response.data)) {
+          setAgents(response.data);
+        }
+      } catch (err) {
+        console.error('Error fetching agents:', err);
+        // Fallback mock data if API fails
+        setAgents([
+          { id: 1, name: 'John Doe', email: 'john@example.com', role: 'agent' },
+          { id: 2, name: 'Jane Smith', email: 'jane@example.com', role: 'agent' },
+          { id: 3, name: 'Bob Wilson', email: 'bob@example.com', role: 'agent' },
+        ]);
       }
-    } catch (err) {
-      console.error('Error fetching agents:', err);
-      // Fallback mock data if API fails
-      setAgents([
-        { id: 1, name: 'John Doe', email: 'john@example.com', role: 'agent' },
-        { id: 2, name: 'Jane Smith', email: 'jane@example.com', role: 'agent' },
-        { id: 3, name: 'Bob Wilson', email: 'bob@example.com', role: 'agent' },
-      ]);
-    }
-  };
+    };
+    
+    fetchAgents();
+  }, []);
   
-  fetchAgents();
-}, []);
+  // Function to update a single lead in state
+  const updateLead = (updatedLead) => {
+    setLeads(prevLeads => 
+      prevLeads.map(lead => 
+        lead.id === updatedLead.id ? updatedLead : lead
+      )
+    );
+  };
   
   // Get unique sources from leads
   const sources = leads && Array.isArray(leads) 
@@ -493,45 +701,45 @@ useEffect(() => {
     }
   };
   
-const handleAssignLeads = async (leadIds, agentId) => {
-  setAssignmentLoading(true);
-  try {
-    // Call your Laravel API to assign leads
-    const response = await axios.post('http://localhost:8000/api/leads/assign', {
-      lead_ids: leadIds,
-      agent_id: agentId
-    });
-    
-    if (response.data.success) {
-      // Find the selected agent to display their name
-      const selectedAgent = agents.find(agent => agent.id === parseInt(agentId));
-      
-      // Update local state - show agent name instead of ID
-      const updatedLeads = leads.map(lead => {
-        if (leadIds.includes(lead.id)) {
-          return {
-            ...lead,
-            assigned_to: selectedAgent ? selectedAgent.name : 'Agent',
-            assigned_to_id: agentId,
-            assigned_at: new Date().toISOString()
-          };
-        }
-        return lead;
+  const handleAssignLeads = async (leadIds, agentId) => {
+    setAssignmentLoading(true);
+    try {
+      // Call your Laravel API to assign leads
+      const response = await axios.post('http://localhost:8000/api/leads/assign', {
+        lead_ids: leadIds,
+        agent_id: agentId
       });
       
-      setLeads(updatedLeads);
-      setSelectedLeads([]);
-      setShowAssignmentPanel(false);
-      setShowAssignmentMode(false);
-      alert('Leads assigned successfully!');
+      if (response.data.success) {
+        // Find the selected agent to display their name
+        const selectedAgent = agents.find(agent => agent.id === parseInt(agentId));
+        
+        // Update local state - show agent name instead of ID
+        const updatedLeads = leads.map(lead => {
+          if (leadIds.includes(lead.id)) {
+            return {
+              ...lead,
+              assigned_to: selectedAgent ? selectedAgent.name : 'Agent',
+              assigned_to_id: agentId,
+              assigned_at: new Date().toISOString()
+            };
+          }
+          return lead;
+        });
+        
+        setLeads(updatedLeads);
+        setSelectedLeads([]);
+        setShowAssignmentPanel(false);
+        setShowAssignmentMode(false);
+        alert('Leads assigned successfully!');
+      }
+    } catch (err) {
+      console.error('Error assigning leads:', err);
+      alert('Failed to assign leads. Please try again.');
+    } finally {
+      setAssignmentLoading(false);
     }
-  } catch (err) {
-    console.error('Error assigning leads:', err);
-    alert('Failed to assign leads. Please try again.');
-  } finally {
-    setAssignmentLoading(false);
-  }
-};
+  };
   
   // Cancel assignment process
   const handleCancelAssignment = () => {
@@ -591,6 +799,8 @@ const handleAssignLeads = async (leadIds, agentId) => {
           showAssignmentMode={showAssignmentMode}
           onSelectLead={handleSelectLead}
           selectedLeads={selectedLeads}
+          agents={agents}
+          updateLead={updateLead}
         />
       );
     }
@@ -603,6 +813,8 @@ const handleAssignLeads = async (leadIds, agentId) => {
           onSelectLead={handleSelectLead}
           selectedLeads={selectedLeads}
           onAssignButtonClick={handleAssignButtonClick}
+          agents={agents}
+          updateLead={updateLead}
         />
       );
     }
@@ -615,11 +827,22 @@ const handleAssignLeads = async (leadIds, agentId) => {
           showAssignmentMode={showAssignmentMode}
           onSelectLead={handleSelectLead}
           selectedLeads={selectedLeads}
+          agents={agents}
+          updateLead={updateLead}
         />
       );
     }
     
-    return <DashboardHome leads={leads} />;
+    return (
+      <DashboardHome 
+        leads={leads} 
+        showAssignmentMode={showAssignmentMode}
+        onSelectLead={handleSelectLead}
+        selectedLeads={selectedLeads}
+        agents={agents}
+        updateLead={updateLead}
+      />
+    );
   };
   
   return (
